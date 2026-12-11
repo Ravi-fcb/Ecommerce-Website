@@ -1,0 +1,17 @@
+# .NET
+bin/
+obj/
+*.db
+*.db-shm
+*.db-wal
+App_Data/
+.env
+.env.*
+!.env.example
+wwwroot/uploads/products/*
+!wwwroot/uploads/products/.gitkeep
+
+# Frontend
+node_modules/
+dist/
+.DS_Store
