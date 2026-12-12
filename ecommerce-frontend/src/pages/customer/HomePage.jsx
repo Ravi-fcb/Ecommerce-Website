@@ -4,6 +4,7 @@ import { ArrowRight, ShieldCheck, Truck, CreditCard, Sparkles } from 'lucide-rea
 import { productsApi } from '../../api/productsApi';
 import ProductCard from '../../components/common/ProductCard';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import { resolveMediaUrl } from '../../utils/formatters';
 
 export default function HomePage() {
   const [featured, setFeatured] = useState([]);
@@ -146,7 +147,7 @@ export default function HomePage() {
               className="group relative rounded-2xl overflow-hidden aspect-[4/3] bg-slate-200 shadow-sm hover:shadow-xl transition-all"
             >
               <img
-                src={cat.imageUrl || 'https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=600&q=80'}
+                src={resolveMediaUrl(cat.imageUrl) || 'https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=600&q=80'}
                 alt={cat.name}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />

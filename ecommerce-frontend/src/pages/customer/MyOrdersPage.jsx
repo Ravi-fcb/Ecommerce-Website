@@ -8,7 +8,7 @@ import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { ORDER_STATUS_COLORS, PAYMENT_STATUS_COLORS } from '../../utils/constants';
-import { formatCurrency, formatDateTime, getErrorMessage } from '../../utils/formatters';
+import { formatCurrency, formatDateTime, getErrorMessage, resolveMediaUrl } from '../../utils/formatters';
 
 export default function MyOrdersPage() {
   const [data, setData] = useState({ items: [], page: 1, totalPages: 0 });
@@ -151,7 +151,7 @@ export default function MyOrdersPage() {
                     <div className="flex items-center gap-3 min-w-0">
                       <img
                         src={
-                          item.productImageUrl ||
+                          resolveMediaUrl(item.productImageUrl) ||
                           'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=200&q=80'
                         }
                         alt={item.productName}

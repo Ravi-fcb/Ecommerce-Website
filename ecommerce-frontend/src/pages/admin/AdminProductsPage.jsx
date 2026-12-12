@@ -6,7 +6,7 @@ import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import Pagination from '../../components/common/Pagination';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
-import { formatCurrency, getErrorMessage } from '../../utils/formatters';
+import { formatCurrency, getErrorMessage, resolveMediaUrl } from '../../utils/formatters';
 
 const emptyForm = {
   categoryId: '',
@@ -197,7 +197,7 @@ export default function AdminProductsPage() {
                 <tr key={p.id} className="hover:bg-slate-50/70">
                   <td className="py-3 px-4 flex items-center gap-3">
                     <img
-                      src={p.imageUrl || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=100&q=80'}
+                      src={resolveMediaUrl(p.imageUrl) || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=100&q=80'}
                       alt=""
                       className="w-10 h-10 rounded-lg object-cover shrink-0 bg-slate-100"
                     />

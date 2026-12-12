@@ -11,6 +11,7 @@ using EcommerceApi.Models;
 using EcommerceApi.Repositories;
 using EcommerceApi.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -47,7 +48,8 @@ else
         throw new InvalidOperationException("SQL Server DefaultConnection string is missing.");
 
     if (!builder.Environment.IsDevelopment() &&
-        sqlServerConn.Contains("YourStrong@Password123", StringComparison.Ordinal))
+        (sqlServerConn.Contains("YourStrong@Password123", StringComparison.Ordinal) ||
+         sqlServerConn.Contains("<SET_", StringComparison.OrdinalIgnoreCase)))
     {
         throw new InvalidOperationException("Default placeholder SQL Server credentials cannot be used in non-development environments.");
     }
@@ -224,9 +226,38 @@ builder.Services.AddScoped<IAdminAnalyticsService, AdminAnalyticsService>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 
-// Configure CORS
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-                     ?? new[] { "http://localhost:5173", "http://localhost:3000" };
+// Forwarded headers for Azure App Service / reverse-proxy TLS termination
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Configure CORS (supports array keys Cors__AllowedOrigins__0 or comma-separated Cors__AllowedOrigins)
+var configuredOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+if (configuredOrigins == null || configuredOrigins.Length == 0)
+{
+    var rawOrigins = builder.Configuration["Cors:AllowedOrigins"];
+    if (!string.IsNullOrWhiteSpace(rawOrigins))
+    {
+        configuredOrigins = rawOrigins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+}
+
+var allowedOrigins = (configuredOrigins ?? (builder.Environment.IsDevelopment()
+        ? new[] { "http://localhost:5173", "http://localhost:3000" }
+        : Array.Empty<string>()))
+    .Where(o => !string.IsNullOrWhiteSpace(o))
+    .Select(o => o.Trim().TrimEnd('/'))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+if (!builder.Environment.IsDevelopment() && allowedOrigins.Length == 0)
+{
+    throw new InvalidOperationException("At least one allowed frontend origin must be configured via Cors:AllowedOrigins in non-development environments.");
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendCors", policy =>
@@ -234,7 +265,8 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
-            .AllowCredentials();
+            .AllowCredentials()
+            .WithExposedHeaders("X-CSRF-TOKEN");
     });
 });
 
@@ -276,6 +308,7 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
@@ -286,6 +319,7 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
 app.UseCors("FrontendCors");
@@ -301,15 +335,26 @@ app.MapControllers();
 // Health check endpoint (verifies database connectivity)
 app.MapGet("/api/health", async (ApplicationDbContext db) =>
 {
-    var dbHealthy = await db.Database.CanConnectAsync();
+    bool dbHealthy;
+    try
+    {
+        dbHealthy = await db.Database.CanConnectAsync();
+    }
+    catch
+    {
+        dbHealthy = false;
+    }
+
     var payload = new
     {
         status = dbHealthy ? "Healthy" : "Unhealthy",
         timestamp = DateTime.UtcNow,
         databaseProvider = dbProvider
     };
-    return dbHealthy ? Results.Ok(payload) : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-});
+    return dbHealthy
+        ? Results.Ok(payload)
+        : Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable);
+}).AllowAnonymous();
 
 await DbInitializer.SeedAsync(app.Services);
 

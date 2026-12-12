@@ -3,7 +3,7 @@ import { Heart, ShoppingCart, Trash2 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
 import EmptyState from '../../components/common/EmptyState';
-import { formatCurrency, getErrorMessage } from '../../utils/formatters';
+import { formatCurrency, getErrorMessage, resolveMediaUrl } from '../../utils/formatters';
 
 export default function WishlistPage() {
   const { wishlist, moveToCart, toggleWishlist } = useCart();
@@ -41,7 +41,7 @@ export default function WishlistPage() {
           >
             <Link to={`/products/${item.productSlug}`} className="aspect-[4/3] bg-slate-100">
               <img
-                src={item.productImageUrl || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80'}
+                src={resolveMediaUrl(item.productImageUrl) || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80'}
                 alt={item.productName}
                 className="w-full h-full object-cover"
               />

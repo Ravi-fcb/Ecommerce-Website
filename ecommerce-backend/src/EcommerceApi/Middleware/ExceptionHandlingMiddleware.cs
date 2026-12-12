@@ -41,15 +41,19 @@ public class ExceptionHandlingMiddleware
             KeyNotFoundException => (HttpStatusCode.NotFound, "Resource not found"),
             UnauthorizedAccessException => (HttpStatusCode.Unauthorized, "Unauthorized"),
             DbUpdateConcurrencyException => (HttpStatusCode.Conflict, "Conflict"),
+            DbUpdateException => (HttpStatusCode.Conflict, "Data conflict"),
             TimeoutException => (HttpStatusCode.GatewayTimeout, "Gateway timeout"),
+            BadHttpRequestException => (HttpStatusCode.BadRequest, "Bad request"),
             InvalidOperationException => (HttpStatusCode.BadRequest, "Invalid operation"),
             ArgumentException => (HttpStatusCode.BadRequest, "Bad request"),
             _ => (HttpStatusCode.InternalServerError, "An unexpected error occurred")
         };
 
-        var safeMessage = statusCode == HttpStatusCode.InternalServerError && !_env.IsDevelopment()
+        var safeMessage = !_env.IsDevelopment() && statusCode == HttpStatusCode.InternalServerError
             ? "An unexpected error occurred. Please try again later."
-            : exception.Message;
+            : (!_env.IsDevelopment() && exception is DbUpdateException
+                ? "The request conflicts with existing data or database constraints."
+                : exception.Message);
 
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = (int)statusCode;

@@ -35,10 +35,10 @@ public class AuthController : ControllerBase
 
     [AllowAnonymous]
     [HttpGet("csrf")]
-    public ActionResult<ApiMessageResponse> GetCsrfToken()
+    public ActionResult<object> GetCsrfToken()
     {
-        EnsureCsrfCookie();
-        return Ok(new ApiMessageResponse { Message = "CSRF token issued." });
+        var token = EnsureCsrfCookie();
+        return Ok(new { message = "CSRF token issued.", csrfToken = token });
     }
 
     [EnableRateLimiting("AuthPolicy")]
@@ -115,8 +115,8 @@ public class AuthController : ControllerBase
 
     private void SetAuthCookies(AuthResponse auth)
     {
-        var isSecure = Request.IsHttps || !_env.IsDevelopment();
         var sameSite = ResolveSameSiteMode();
+        var isSecure = ResolveCookieSecure(sameSite);
 
         Response.Cookies.Append(AccessTokenCookieName, auth.Token, new CookieOptions
         {
@@ -144,8 +144,8 @@ public class AuthController : ControllerBase
 
     private void ClearAuthCookies()
     {
-        var isSecure = Request.IsHttps || !_env.IsDevelopment();
         var sameSite = ResolveSameSiteMode();
+        var isSecure = ResolveCookieSecure(sameSite);
 
         Response.Cookies.Delete(AccessTokenCookieName, new CookieOptions
         {
@@ -170,16 +170,20 @@ public class AuthController : ControllerBase
         });
     }
 
-    private void EnsureCsrfCookie()
+    private string EnsureCsrfCookie()
     {
-        if (string.IsNullOrWhiteSpace(Request.Cookies[CsrfCookieName]))
+        var existing = Request.Cookies[CsrfCookieName];
+        if (!string.IsNullOrWhiteSpace(existing))
         {
-            var isSecure = Request.IsHttps || !_env.IsDevelopment();
-            IssueNewCsrfCookie(isSecure, ResolveSameSiteMode());
+            Response.Headers["X-CSRF-TOKEN"] = existing;
+            return existing;
         }
+
+        var sameSite = ResolveSameSiteMode();
+        return IssueNewCsrfCookie(ResolveCookieSecure(sameSite), sameSite);
     }
 
-    private void IssueNewCsrfCookie(bool isSecure, SameSiteMode sameSite)
+    private string IssueNewCsrfCookie(bool isSecure, SameSiteMode sameSite)
     {
         var csrfToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         Response.Cookies.Append(CsrfCookieName, csrfToken, new CookieOptions
@@ -189,6 +193,13 @@ public class AuthController : ControllerBase
             SameSite = sameSite,
             Path = "/"
         });
+        Response.Headers["X-CSRF-TOKEN"] = csrfToken;
+        return csrfToken;
+    }
+
+    private bool ResolveCookieSecure(SameSiteMode sameSite)
+    {
+        return sameSite == SameSiteMode.None || Request.IsHttps || !_env.IsDevelopment();
     }
 
     private SameSiteMode ResolveSameSiteMode()

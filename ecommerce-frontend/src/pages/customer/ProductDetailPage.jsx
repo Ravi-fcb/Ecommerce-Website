@@ -17,7 +17,7 @@ import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import StarRating from '../../components/common/StarRating';
-import { formatCurrency, formatDate, getErrorMessage } from '../../utils/formatters';
+import { formatCurrency, formatDate, getErrorMessage, resolveMediaUrl } from '../../utils/formatters';
 
 export default function ProductDetailPage() {
   const { idOrSlug } = useParams();
@@ -120,7 +120,7 @@ export default function ProductDetailPage() {
             <div className="aspect-square rounded-2xl bg-slate-100 overflow-hidden border border-slate-100">
               <img
                 src={
-                  selectedImage ||
+                  resolveMediaUrl(selectedImage) ||
                   'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=80'
                 }
                 alt={product.name}
@@ -137,7 +137,7 @@ export default function ProductDetailPage() {
                       selectedImage === img ? 'border-brand-600' : 'border-transparent opacity-70 hover:opacity-100'
                     }`}
                   >
-                    <img src={img} alt="" className="w-full h-full object-cover" />
+                    <img src={resolveMediaUrl(img)} alt="" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>

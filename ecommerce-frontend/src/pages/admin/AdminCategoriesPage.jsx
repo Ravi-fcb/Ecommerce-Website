@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
-import { getErrorMessage } from '../../utils/formatters';
+import { getErrorMessage, resolveMediaUrl } from '../../utils/formatters';
 
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState([]);
@@ -84,7 +84,7 @@ export default function AdminCategoriesPage() {
           <div key={cat.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
             <div className="flex items-start gap-4">
               <img
-                src={cat.imageUrl || 'https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=200&q=80'}
+                src={resolveMediaUrl(cat.imageUrl) || 'https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=200&q=80'}
                 alt=""
                 className="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0"
               />

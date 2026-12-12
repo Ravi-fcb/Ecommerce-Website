@@ -2,7 +2,7 @@
 
 NexCart is a production-ready, full-stack E-Commerce Management System built with **ASP.NET Core 10 Web API**, **Entity Framework Core 10**, **Microsoft SQL Server / SQLite**, **ASP.NET Core Identity + HttpOnly JWT & Refresh Token Rotation**, **Razorpay Payment Gateway**, and **React 18 + Vite + Tailwind CSS + Recharts**.
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the system design reference.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the system design reference and [DEPLOYMENT.md](./DEPLOYMENT.md) for step-by-step cloud deployment instructions (Vercel + Azure App Service + Azure SQL + Razorpay).
 
 ---
 
@@ -59,6 +59,7 @@ The backend follows a clean layered architecture:
 ```text
 ecommerce-platform/
 ├── ARCHITECTURE.md
+├── DEPLOYMENT.md
 ├── README.md
 ├── .gitignore
 ├── ecommerce-backend/
@@ -83,6 +84,7 @@ ecommerce-platform/
 │   └── tests/EcommerceApi.Tests/
 └── ecommerce-frontend/
     ├── package.json
+    ├── vercel.json
     ├── vite.config.js
     ├── .env.example
     └── src/
@@ -234,32 +236,34 @@ npm test
 
 ---
 
-## 15. Production Deployment Instructions
+## 15. Production Deployment Instructions (Azure App Service + Azure SQL + Vercel)
 
-1. **Provision Database**: Provision SQL Server / Azure SQL and apply migrations:
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the complete step-by-step cloud deployment checklist. Summary:
+
+1. **Provision Azure SQL Database & Apply Migrations**:
    ```bash
    cd ecommerce-backend/src/EcommerceApi
-   ConnectionStrings__DefaultConnection="Server=...;Database=NexCartEcommerceDb;User Id=...;Password=...;" \
+   dotnet tool restore
+   ConnectionStrings__DefaultConnection="Server=tcp:<YOUR_SERVER>.database.windows.net,1433;Initial Catalog=NexCartEcommerceDb;User ID=<USER>;Password=<PASSWORD>;Encrypt=True;TrustServerCertificate=False;" \
      dotnet tool run dotnet-ef database update --context ApplicationDbContext
    ```
-2. **Build & Publish Backend**:
+2. **Build & Deploy Backend to Azure App Service (`.NET 10`)**:
    ```bash
    cd ecommerce-backend
    dotnet publish src/EcommerceApi/EcommerceApi.csproj -c Release -o ./publish
    ```
-   Set environment variables on the host (`ASPNETCORE_ENVIRONMENT=Production`, `Database__Provider=SqlServer`, `ConnectionStrings__DefaultConnection`, `JWT_SECRET_KEY`, `Razorpay__KeyId`, `Razorpay__KeySecret`, `Razorpay__WebhookSecret`, `Razorpay__AllowMockWhenUnconfigured=false`, `Cors__AllowedOrigins__0`, `Auth__CookieSameSite=None` if cross-origin, `Email__Smtp*`, and optionally `Seed__AdminEmail` / `Seed__AdminPassword` for initial admin bootstrap).
-3. **Build & Deploy Frontend**:
-   ```bash
-   cd ecommerce-frontend
-   VITE_API_BASE_URL=https://api.yourdomain.com/api npm run build
-   ```
-   Serve `ecommerce-frontend/dist/` over HTTPS behind Nginx, Cloudflare, Vercel, or Netlify.
+   Configure Azure App Settings from `ecommerce-backend/.env.example`: `ASPNETCORE_ENVIRONMENT=Production`, `Database__Provider=SqlServer`, `ConnectionStrings__DefaultConnection`, `JWT_SECRET_KEY`, `Razorpay__KeyId`, `Razorpay__KeySecret`, `Razorpay__WebhookSecret`, `Razorpay__AllowMockWhenUnconfigured=false`, `Cors__AllowedOrigins__0=https://<your-app>.vercel.app`, `Auth__CookieSameSite=None`, `Seed__EnableDemoData=false`, and optional `Seed__AdminEmail` / `Seed__AdminPassword` and `Email__Smtp*`. Set Azure Health Check path to `/api/health`.
+3. **Deploy Frontend to Vercel (`ecommerce-frontend`)**:
+   - Set Root Directory to `ecommerce-frontend` (`vercel.json` is included for SPA rewrites).
+   - Set `VITE_API_BASE_URL=https://<your-api>.azurewebsites.net/api` in Vercel Environment Variables and deploy (`npm run build` -> `dist/`).
+4. **Configure Razorpay Webhook**:
+   - Point Razorpay webhook URL to `https://<your-api>.azurewebsites.net/api/payments/razorpay/webhook` for `payment.captured`, `payment.failed`, `refund.processed`, and `refund.failed`.
 
 ---
 
 ## 16. Security Considerations
 
-- **HttpOnly Cookies + CSRF**: JWT access and refresh tokens are stored in `HttpOnly`, `SameSite` cookies (`Secure` over HTTPS/Production) rather than `localStorage`, paired with double-submit `XSRF-TOKEN` / `X-XSRF-TOKEN` validation.
+- **HttpOnly Cookies + Cross-Origin CSRF**: JWT access and refresh tokens are stored in `HttpOnly`, `SameSite` cookies (`Secure` over HTTPS/Production, `SameSite=None` in Production) rather than `localStorage`, paired with double-submit `XSRF-TOKEN` / `X-XSRF-TOKEN` validation and CORS-exposed `X-CSRF-TOKEN` header delivery for cross-origin Vercel + Azure App Service deployments.
 - **Trade-off**: Bearing tokens are also accepted in `Authorization: Bearer` headers for non-browser API clients and integration tests; cookie-authenticated state-changing endpoints require the matching CSRF header.
 - **No Hardcoded Production Secrets**: `appsettings.json` and `appsettings.Production.json` contain empty secret placeholders; startup fails if production JWT or database secrets are missing or use development placeholders.
 - **Server-Authoritative Commerce**: Prices, discounts, taxes, shipping, payment amounts, and inventory deductions/restorations are enforced exclusively on the backend inside database transactions.

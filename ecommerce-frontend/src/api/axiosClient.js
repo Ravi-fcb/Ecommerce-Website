@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
@@ -12,6 +12,9 @@ const axiosClient = axios.create({
   }
 });
 
+let memoryCsrfToken = null;
+let csrfPromise = null;
+
 function readCookie(name) {
   if (typeof document === 'undefined') return null;
   const match = document.cookie
@@ -20,11 +23,57 @@ function readCookie(name) {
   return match ? decodeURIComponent(match.split('=').slice(1).join('=')) : null;
 }
 
+function captureCsrfFromResponse(response) {
+  if (!response) return;
+  const headerToken = response.headers?.['x-csrf-token'];
+  const bodyToken = response.data?.csrfToken;
+  const token = headerToken || bodyToken;
+  if (token) {
+    memoryCsrfToken = token;
+  }
+}
+
+function getCsrfToken() {
+  return memoryCsrfToken || readCookie('XSRF-TOKEN');
+}
+
+async function ensureCsrfToken() {
+  const existing = getCsrfToken();
+  if (existing) return existing;
+
+  if (!csrfPromise) {
+    csrfPromise = axios
+      .get(`${API_BASE_URL}/auth/csrf`, { withCredentials: true })
+      .then((res) => {
+        captureCsrfFromResponse(res);
+        return getCsrfToken();
+      })
+      .finally(() => {
+        csrfPromise = null;
+      });
+  }
+  return csrfPromise;
+}
+
 axiosClient.interceptors.request.use(
-  (config) => {
+  async (config) => {
     const method = (config.method || 'get').toUpperCase();
+    const url = config.url || '';
+    const isCsrfExempt =
+      url.includes('/auth/login') ||
+      url.includes('/auth/admin/login') ||
+      url.includes('/auth/register') ||
+      url.includes('/auth/csrf');
+
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      const xsrf = readCookie('XSRF-TOKEN');
+      let xsrf = getCsrfToken();
+      if (!xsrf && !isCsrfExempt) {
+        try {
+          xsrf = await ensureCsrfToken();
+        } catch {
+          // Proceed and let backend return appropriate auth/CSRF error
+        }
+      }
       if (xsrf) {
         config.headers['X-XSRF-TOKEN'] = xsrf;
       }
@@ -37,8 +86,15 @@ axiosClient.interceptors.request.use(
 let refreshPromise = null;
 
 axiosClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    captureCsrfFromResponse(response);
+    if ((response.config?.url || '').includes('/auth/logout')) {
+      memoryCsrfToken = null;
+    }
+    return response;
+  },
   async (error) => {
+    captureCsrfFromResponse(error.response);
     const originalRequest = error.config;
     const status = error.response?.status;
     const url = originalRequest?.url || '';
@@ -61,10 +117,14 @@ axiosClient.interceptors.response.use(
               {
                 withCredentials: true,
                 headers: {
-                  'X-XSRF-TOKEN': readCookie('XSRF-TOKEN') || ''
+                  'X-XSRF-TOKEN': getCsrfToken() || ''
                 }
               }
             )
+            .then((res) => {
+              captureCsrfFromResponse(res);
+              return res;
+            })
             .finally(() => {
               refreshPromise = null;
             });

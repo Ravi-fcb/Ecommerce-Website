@@ -1,6 +1,8 @@
 # .NET
 bin/
 obj/
+publish/
+.local/
 *.db
 *.db-shm
 *.db-wal

@@ -36,3 +36,16 @@ export const getErrorMessage = (error, fallback = 'Something went wrong. Please 
   }
   return error?.message || fallback;
 };
+
+export const resolveMediaUrl = (url) => {
+  if (!url || typeof url !== 'string') return url;
+  if (/^(https?:)?\/\//i.test(url) || url.startsWith('data:') || url.startsWith('blob:')) {
+    return url;
+  }
+  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+  if (url.startsWith('/') && /^https?:\/\//i.test(apiBase)) {
+    const origin = apiBase.replace(/\/api\/?$/i, '').replace(/\/+$/, '');
+    return `${origin}${url}`;
+  }
+  return url;
+};

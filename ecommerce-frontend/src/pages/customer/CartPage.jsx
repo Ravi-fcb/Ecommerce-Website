@@ -5,7 +5,7 @@ import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
-import { formatCurrency, getErrorMessage } from '../../utils/formatters';
+import { formatCurrency, getErrorMessage, resolveMediaUrl } from '../../utils/formatters';
 
 export default function CartPage() {
   const { cart, cartLoading, updateCartItem, removeCartItem, applyCoupon, removeCoupon } = useCart();
@@ -105,7 +105,7 @@ export default function CartPage() {
             >
               <img
                 src={
-                  item.productImageUrl ||
+                  resolveMediaUrl(item.productImageUrl) ||
                   'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=400&q=80'
                 }
                 alt={item.productName}

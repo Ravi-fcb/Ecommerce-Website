@@ -14,10 +14,16 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Applicatio
         var configuration = new ConfigurationBuilder()
             .SetBasePath(Directory.GetCurrentDirectory())
             .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.Development.json", optional: true)
+            .AddEnvironmentVariables()
             .Build();
 
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? "Server=localhost,1433;Database=NexCartEcommerceDb;User Id=sa;Password=YourStrong@Password123;TrustServerCertificate=True;";
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            // Fallback used only for offline design-time migration generation (`dotnet ef migrations add`)
+            connectionString = "Server=(localdb)\\mssqllocaldb;Database=NexCartDesignTime;Trusted_Connection=True;";
+        }
 
         var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
         optionsBuilder.UseSqlServer(connectionString);

@@ -22,7 +22,7 @@ import {
 import { adminApi } from '../../api/adminApi';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { ORDER_STATUS_COLORS } from '../../utils/constants';
-import { formatCurrency, formatDate, getErrorMessage } from '../../utils/formatters';
+import { formatCurrency, formatDate, getErrorMessage, resolveMediaUrl } from '../../utils/formatters';
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState(null);
@@ -190,7 +190,7 @@ export default function AdminDashboardPage() {
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <img
-                    src={p.imageUrl || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=150&q=80'}
+                    src={resolveMediaUrl(p.imageUrl) || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=150&q=80'}
                     alt=""
                     className="w-11 h-11 rounded-lg object-cover shrink-0"
                   />

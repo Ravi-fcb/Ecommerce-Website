@@ -285,5 +285,42 @@ public class AuthAndSecurityTests
 
         var ex2 = Assert.ThrowsAny<Exception>(() => placeholderJwtFactory.CreateClient());
         Assert.Contains("JWT signing key", ex2.ToString());
+
+        using var missingCorsFactory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(b =>
+            {
+                b.UseEnvironment("Production");
+                b.UseSetting("Database:Provider", "Sqlite");
+                b.UseSetting("ConnectionStrings:SqliteConnection", "Data Source=:memory:");
+                b.UseSetting("Jwt:Key", "PROD_SECRET_KEY_WITH_MORE_THAN_32_CHARS_XYZ_12345");
+                b.UseSetting("Razorpay:AllowMockWhenUnconfigured", "false");
+            });
+
+        var ex3 = Assert.ThrowsAny<Exception>(() => missingCorsFactory.CreateClient());
+        Assert.Contains("Cors:AllowedOrigins", ex3.ToString());
+    }
+
+    [Fact]
+    public async Task CrossOriginCsrfHeader_And_HealthCheck_WorkCorrectly()
+    {
+        using var factory = new TestWebApplicationFactory();
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+
+        var csrfReq = new HttpRequestMessage(HttpMethod.Get, "/api/auth/csrf");
+        csrfReq.Headers.Add("Origin", "http://localhost:5173");
+        var csrfRes = await client.SendAsync(csrfReq);
+        Assert.Equal(HttpStatusCode.OK, csrfRes.StatusCode);
+
+        Assert.True(csrfRes.Headers.TryGetValues("X-CSRF-TOKEN", out var csrfHeaderValues));
+        var headerToken = csrfHeaderValues.FirstOrDefault();
+        Assert.False(string.IsNullOrWhiteSpace(headerToken));
+
+        Assert.True(csrfRes.Headers.TryGetValues("Access-Control-Expose-Headers", out var exposedHeaders));
+        Assert.Contains(exposedHeaders, h => h.Contains("X-CSRF-TOKEN", StringComparison.OrdinalIgnoreCase));
+
+        var healthRes = await client.GetAsync("/api/health");
+        Assert.Equal(HttpStatusCode.OK, healthRes.StatusCode);
+        var healthJson = await healthRes.Content.ReadAsStringAsync();
+        Assert.Contains("Healthy", healthJson);
     }
 }

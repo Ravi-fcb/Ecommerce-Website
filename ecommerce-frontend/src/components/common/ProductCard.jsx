@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Heart, ShoppingCart } from 'lucide-react';
 import StarRating from './StarRating';
-import { formatCurrency, getErrorMessage } from '../../utils/formatters';
+import { formatCurrency, getErrorMessage, resolveMediaUrl } from '../../utils/formatters';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -57,7 +57,7 @@ export default function ProductCard({ product }) {
       <Link to={`/products/${product.slug}`} className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
         <img
           src={
-            product.imageUrl ||
+            resolveMediaUrl(product.imageUrl) ||
             'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80'
           }
           alt={product.name}
